@@ -1,0 +1,30 @@
+{
+  "engines": {
+    "baidu": true,
+    "bing": true
+  },
+  "mining": {
+    "depth": 1,
+    "max_keywords_per_seed": 300,
+    "request_timeout_seconds": 10,
+    "min_delay_seconds": 1.5,
+    "max_delay_seconds": 4.0,
+    "max_retries": 2
+  },
+  "ai": {
+    "enabled": false,
+    "provider": "deepseek",
+    "model": "",
+    "api_key": ""
+  },
+  "output": {
+    "directory": "output",
+    "export_wide_csv": true,
+    "export_detail_csv": true
+  },
+  "logging": {
+    "enabled": true,
+    "directory": "logs"
+  }
+}
+
