@@ -112,6 +112,26 @@ class KeywordMinerTest(unittest.TestCase):
         )
         self.assertEqual([item.level for item in result["净水器"]], [1, 2])
 
+    def test_depth_two_limits_next_level_expansion_seeds(self):
+        fetcher = FakeFetcher(
+            "baidu",
+            {
+                "净水器": ["词1", "词2", "词3", "词4", "词5", "词6"],
+                "词1": ["词1扩展"],
+                "词2": ["词2扩展"],
+                "词3": ["词3扩展"],
+                "词4": ["词4扩展"],
+                "词5": ["词5扩展"],
+                "词6": ["词6扩展"],
+            },
+        )
+        miner = KeywordMiner(fetchers=[fetcher])
+
+        result = miner.mine(["净水器"], depth=2, max_expansion_seeds_per_level=5)
+
+        self.assertEqual(fetcher.calls, ["净水器", "词1", "词2", "词3", "词4", "词5"])
+        self.assertNotIn("词6扩展", [item.keyword for item in result["净水器"]])
+
     def test_filters_negative_and_required_words(self):
         fetcher = FakeFetcher(
             "bing",

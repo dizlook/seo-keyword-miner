@@ -6,6 +6,7 @@
   "mining": {
     "depth": 1,
     "max_keywords_per_seed": 300,
+    "max_expansion_seeds_per_level": 5,
     "request_timeout_seconds": 10,
     "min_delay_seconds": 1.5,
     "max_delay_seconds": 4.0,
@@ -27,4 +28,3 @@
     "directory": "logs"
   }
 }
-

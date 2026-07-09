@@ -41,10 +41,12 @@ class KeywordMiner:
         *,
         depth: int = 1,
         max_keywords_per_seed: int | None = None,
+        max_expansion_seeds_per_level: int | None = 5,
         negative_words: Iterable[str] | None = None,
         required_words: Iterable[str] | None = None,
     ) -> dict[str, list[MinedKeyword]]:
         normalized_depth = max(1, min(int(depth), 2))
+        normalized_expansion_limit = self._normalize_optional_limit(max_expansion_seeds_per_level)
         negative_list = self._normalize_filter_words(negative_words)
         required_list = self._normalize_filter_words(required_words)
 
@@ -57,6 +59,7 @@ class KeywordMiner:
                 seed,
                 depth=normalized_depth,
                 max_keywords=max_keywords_per_seed,
+                max_expansion_seeds_per_level=normalized_expansion_limit,
                 negative_words=negative_list,
                 required_words=required_list,
             )
@@ -68,6 +71,7 @@ class KeywordMiner:
         *,
         depth: int,
         max_keywords: int | None,
+        max_expansion_seeds_per_level: int | None,
         negative_words: list[str],
         required_words: list[str],
     ) -> list[MinedKeyword]:
@@ -77,7 +81,11 @@ class KeywordMiner:
 
         for level in range(1, depth + 1):
             next_frontier: list[str] = []
-            for current_seed in frontier:
+            frontier_to_fetch = frontier
+            if level > 1 and max_expansion_seeds_per_level is not None:
+                frontier_to_fetch = frontier[:max_expansion_seeds_per_level]
+
+            for current_seed in frontier_to_fetch:
                 for fetcher in self.fetchers:
                     for item in self._safe_fetch(fetcher, current_seed):
                         keyword = str(getattr(item, "keyword", "")).strip()
@@ -133,6 +141,12 @@ class KeywordMiner:
         if words is None:
             return []
         return [str(word).strip() for word in words if str(word).strip()]
+
+    @staticmethod
+    def _normalize_optional_limit(value: int | None) -> int | None:
+        if value is None:
+            return None
+        return max(0, int(value))
 
     @staticmethod
     def _should_keep(

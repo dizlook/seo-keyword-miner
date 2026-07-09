@@ -20,6 +20,7 @@ class RunOptions:
     engines: Mapping[str, bool] | None = None
     depth: int = 1
     max_keywords_per_seed: int = 300
+    max_expansion_seeds_per_level: int | None = 5
     negative_words: list[str] | None = None
     required_words: list[str] | None = None
     ai_enabled: bool = False
@@ -72,6 +73,7 @@ def run_keyword_mining(
         keywords,
         depth=options.depth,
         max_keywords_per_seed=options.max_keywords_per_seed,
+        max_expansion_seeds_per_level=options.max_expansion_seeds_per_level,
         negative_words=options.negative_words or [],
         required_words=options.required_words or [],
     )
