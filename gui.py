@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping
@@ -58,6 +59,27 @@ def format_gui_dependency_error(error: Exception) -> str:
     return "缺少桌面界面依赖，请先运行：pip install -r requirements.txt"
 
 
+def run_in_background(
+    *,
+    task: Callable[[], object],
+    on_success: Callable[[object], None],
+    on_error: Callable[[Exception], None],
+    schedule_ui_update: Callable[[Callable[[], None]], None],
+    thread_factory: Callable[..., object] = threading.Thread,
+) -> object:
+    def worker() -> None:
+        try:
+            result = task()
+        except Exception as exc:
+            schedule_ui_update(lambda exc=exc: on_error(exc))
+        else:
+            schedule_ui_update(lambda result=result: on_success(result))
+
+    thread = thread_factory(target=worker, daemon=True)
+    thread.start()
+    return thread
+
+
 class SeoKeywordMinerApp:
     def __init__(self, run_handler: Callable[[RunOptions], object] | None = None) -> None:
         try:
@@ -90,6 +112,7 @@ class SeoKeywordMinerApp:
         self.required_entry = None
         self.api_key_entry = None
         self.log_box = None
+        self.start_button = None
 
         self._build_layout()
 
@@ -223,8 +246,8 @@ class SeoKeywordMinerApp:
         self.api_key_entry = ctk.CTkEntry(parent, placeholder_text="API Key（不保存，仅本次运行使用）", show="*")
         self.api_key_entry.grid(row=12, column=0, padx=14, pady=(0, 18), sticky="ew")
 
-        start_button = ctk.CTkButton(parent, text="开始", height=38, command=self._on_start)
-        start_button.grid(row=13, column=0, padx=14, pady=(4, 14), sticky="ew")
+        self.start_button = ctk.CTkButton(parent, text="开始", height=38, command=self._on_start)
+        self.start_button.grid(row=13, column=0, padx=14, pady=(4, 14), sticky="ew")
 
     def _choose_keywords_file(self) -> None:
         file_path = self.filedialog.askopenfilename(
@@ -256,12 +279,16 @@ class SeoKeywordMinerApp:
             return
 
         options = self._build_run_options(negative_words, required_words)
-        try:
-            result = self.run_handler(options)
-        except Exception as exc:
-            self._append_log(f"运行失败：{exc}")
-            return
+        self._set_running(True)
+        run_in_background(
+            task=lambda: self.run_handler(options),
+            on_success=self._on_run_success,
+            on_error=self._on_run_error,
+            schedule_ui_update=lambda callback: self.root.after(0, callback),
+        )
 
+    def _on_run_success(self, result: object) -> None:
+        self._set_running(False)
         path_lines = []
         for label, path in getattr(result, "exported_paths", {}).items():
             path_lines.append(f"- {label}: {path}")
@@ -277,6 +304,18 @@ class SeoKeywordMinerApp:
                 ]
             )
         )
+
+    def _on_run_error(self, error: Exception) -> None:
+        self._set_running(False)
+        self._append_log(f"运行失败：{error}")
+
+    def _set_running(self, is_running: bool) -> None:
+        if self.start_button is None:
+            return
+        if is_running:
+            self.start_button.configure(text="运行中...", state="disabled")
+        else:
+            self.start_button.configure(text="开始", state="normal")
 
     def _build_run_options(self, negative_words: str, required_words: str) -> RunOptions:
         api_key = self.api_key_entry.get().strip() if self.api_key_entry else ""
